@@ -47,7 +47,7 @@ async function drawBrainGraph() {
     const clearHistoryButton = d3.select("#clear-history-button");
 
     let selectedNodeData = null; 
-    let interactionHistory = []; 
+    let interactionHistory = []; // Will store { type, id, label, timestamp }
 
     const sidebarWidth = document.getElementById('sidebar').offsetWidth;
     const containerRect = container.node().getBoundingClientRect();
@@ -56,7 +56,6 @@ async function drawBrainGraph() {
 
     svgElement.attr("width", width).attr("height", height);
     svgElement.attr("viewBox", [-width / 2, -height / 2, width, height]);
-
 
     const simulation = d3.forceSimulation(nodes)
         .force("link", d3.forceLink(allLinks).id(d => d.id).distance(80).strength(link => link.type === 'parent_child' ? 0.4 : 0.7)) 
@@ -132,46 +131,71 @@ async function drawBrainGraph() {
         const currentGroup = d3.select(event.currentTarget);
         const isSelected = currentGroup.classed("selected");
 
-        nodeGroup.classed("selected", false);
-        link.classed('highlighted', false).classed('fade', false); 
-        nodeGroup.style('opacity', 1); 
-        selectedNodeData = null; 
+        // Always log the click event itself
+        addToHistory(d, 'click');
+
+        nodeGroup.classed("selected", false); // Deselect others
+        nodeGroup.each(function() { // Reset drag fixing for all non-selected nodes
+            const nodeData = d3.select(this).datum();
+             if (nodeData !== d) { // Don't clear fx/fy for the currently clicked node yet
+                 nodeData.fx = null;
+                 nodeData.fy = null;
+             }
+        });
+        link.classed('highlighted', false).classed('fade', false);
+        nodeGroup.style('opacity', 1);
+        selectedNodeData = null;
         copyNodeDataButton.style('display', 'none');
 
         if (!isSelected) {
             currentGroup.classed("selected", true);
-            selectedNodeData = d; 
+            selectedNodeData = d;
+            d.fx = d.x; // Fix position on select
+            d.fy = d.y;
 
             highlightConnections(d, true, allLinks);
 
             updateInfoPanel(d, allLinks, nodeMap);
-            copyNodeDataButton.style('display', 'block').classed('copied', false).text('Copy Node Data'); 
+            copyNodeDataButton.style('display', 'block').classed('copied', false).text('Copy Node Data');
 
-            addToHistory(d);
+            // History is already added above
 
         } else {
-            highlightConnections(null, false, allLinks); 
+            // Deselected the node
+            d.fx = null; // Unfix position on deselect
+            d.fy = null;
+            highlightConnections(null, false, allLinks); // Clear highlights
             clearInfoPanel();
         }
         event.stopPropagation();
     });
 
-    function addToHistory(nodeData) {
-        interactionHistory.push({ id: nodeData.id, label: nodeData.label });
+    function addToHistory(nodeData, interactionType) {
+        interactionHistory.push({
+            type: interactionType,
+            id: nodeData.id,
+            label: nodeData.label,
+            timestamp: new Date().toISOString() // Add timestamp
+         });
         renderHistory();
         updateHistoryButtons();
     }
 
     function renderHistory() {
-        interactionHistoryList.selectAll("li").remove(); 
+        interactionHistoryList.selectAll("li").remove();
         interactionHistoryList.selectAll("li")
             .data(interactionHistory)
             .join("li")
-            .text(d => `${d.label} (${d.id})`);
+            // Display type along with label/id
+            .html(d => `
+                <span class="history-type">${d.type.toUpperCase()}:</span>
+                <span class="history-label">${d.label}</span>
+                <span class="history-id">(${d.id})</span>
+            `); // Using html to allow styling spans
 
         const listElement = interactionHistoryList.node();
         if (listElement) {
-           listElement.scrollTop = listElement.scrollHeight;
+           listElement.scrollTop = listElement.scrollHeight; // Auto-scroll
         }
     }
 
@@ -268,8 +292,8 @@ async function drawBrainGraph() {
     });
 
     function highlightConnections(selectedNode, highlight, linksToUse) {
-         const isAnythingSelected = !!d3.select('.node-group.selected').node();
-         const nodeToHighlight = highlight ? selectedNode : (isAnythingSelected ? d3.select('.node-group.selected').datum() : null);
+        const isAnythingSelected = !!d3.select('.node-group.selected').node();
+        const nodeToHighlight = highlight ? selectedNode : (isAnythingSelected ? d3.select('.node-group.selected').datum() : null);
 
         if (nodeToHighlight) {
             const connectedNodeIds = new Set([nodeToHighlight.id]);
@@ -338,20 +362,26 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0.3).restart();
             d.fx = d.x;
             d.fy = d.y;
-            event.sourceEvent.stopPropagation();
+            addToHistory(d, 'drag_start'); // Log drag start
+            event.sourceEvent.stopPropagation(); // Prevent triggering click on drag start
         }
 
         function dragged(event, d) {
             d.fx = event.x;
             d.fy = event.y;
+            // Avoid logging every single drag event for performance,
+            // just log start and end. If needed, could add throttled logging here.
         }
 
         function dragended(event, d) {
             if (!event.active) simulation.alphaTarget(0);
-             if (!selectedNodeData || selectedNodeData.id !== d.id) {
+            // Only unfix if the node is NOT currently selected
+            if (!selectedNodeData || selectedNodeData.id !== d.id) {
                  d.fx = null;
                  d.fy = null;
              }
+            // If it IS selected, fx/fy remain set from the click handler
+             addToHistory(d, 'drag_end'); // Log drag end
         }
 
         return d3.drag()
@@ -370,7 +400,7 @@ async function drawBrainGraph() {
         }
     }
 
-    updateHistoryButtons(); 
+    updateHistoryButtons(); // Initialize button states
 
 }
 

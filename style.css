@@ -222,12 +222,37 @@ h1 {
 
 #history-list li {
     font-size: 0.9em;
-    margin-bottom: 4px;
-    padding: 3px 5px;
+    margin-bottom: 5px; /* Slightly more space */
+    padding: 4px 6px;   /* Adjust padding */
     color: #333;
+    line-height: 1.3; /* Improve readability */
+    display: flex; /* Use flex for better alignment */
+    gap: 5px; /* Space between elements */
+    align-items: baseline;
 }
 #history-list li:last-child {
     margin-bottom: 0;
+}
+
+.history-type {
+    font-weight: bold;
+    color: #666;
+    font-size: 0.85em;
+    flex-shrink: 0; /* Prevent type from shrinking */
+}
+
+.history-label {
+    color: #222;
+    flex-grow: 1; /* Allow label to take available space */
+    overflow: hidden; /* Prevent long labels from breaking layout */
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-id {
+    color: #888;
+    font-size: 0.8em;
+    flex-shrink: 0; /* Prevent id from shrinking */
 }
 
 /* Button Styles */

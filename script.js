@@ -18,6 +18,8 @@ async function drawBrainGraph() {
     const svgElement = d3.select("#brain-graph");
     const infoPanel = d3.select("#info-content");
     const tooltip = d3.select("#tooltip");
+    const copyButton = d3.select("#copy-data-button");
+    let selectedNodeData = null; // Store selected node data for copy function
 
     // Get dimensions from container
     const containerRect = container.node().getBoundingClientRect();
@@ -31,20 +33,20 @@ async function drawBrainGraph() {
 
     // --- Simulation Setup ---
     const simulation = d3.forceSimulation(nodes)
-        .force("link", d3.forceLink(links).id(d => d.id).distance(80).strength(0.6)) 
-        .force("charge", d3.forceManyBody().strength(-200)) 
-        .force("center", d3.forceCenter(0, 0).strength(0.1)) 
-        .force("collision", d3.forceCollide().radius(d => getNodeRadius(d) + 8)); 
+        .force("link", d3.forceLink(links).id(d => d.id).distance(80).strength(0.6))
+        .force("charge", d3.forceManyBody().strength(-200))
+        .force("center", d3.forceCenter(0, 0).strength(0.1))
+        .force("collision", d3.forceCollide().radius(d => getNodeRadius(d) + 8));
 
 
     // --- SVG Element Creation ---
-    const svg = svgElement.append("g"); 
+    const svg = svgElement.append("g");
 
-    // Arrowhead definition 
+    // Arrowhead definition
     svg.append("defs").append("marker")
         .attr("id", "arrowhead")
         .attr("viewBox", "-0 -5 10 10")
-        .attr("refX", 18) 
+        .attr("refX", 18) // Adjust based on node radius + desired spacing
         .attr("refY", 0)
         .attr("orient", "auto")
         .attr("markerWidth", 6)
@@ -55,6 +57,14 @@ async function drawBrainGraph() {
         .attr("fill", "#999")
         .style("stroke", "none");
 
+    // Adjust arrowhead refX dynamically based on target node radius
+    // This was removed from the link creation because it should be applied to all links, not just the new ones
+    // const link = ... 
+    // link.attr("marker-end", d => {
+    //     const targetRadius = getNodeRadius(d.target);
+    //     svg.select("#arrowhead").attr("refX", targetRadius + 8); // node radius + buffer
+    //     return "url(#arrowhead)";
+    // });
 
     const link = svg.append("g")
         .attr("class", "links")
@@ -70,18 +80,18 @@ async function drawBrainGraph() {
         .selectAll("g")
         .data(nodes)
         .join("g")
-        .attr("class", d => `node-group node-type-${d.type || 'default'}`) 
-        .call(drag(simulation)); 
+        .attr("class", d => `node-group node-type-${d.type || 'default'}`)
+        .call(drag(simulation));
 
     // Invisible hover target circle (larger)
     nodeGroup.append("circle")
-        .attr("r", d => getNodeRadius(d) + 5) 
+        .attr("r", d => getNodeRadius(d) + 5) // Slightly larger for easier hover
         .attr("class", "hover-target");
 
     // Visible node circle
     nodeGroup.append("circle")
         .attr("r", getNodeRadius)
-        .attr("class", "visual-node"); 
+        .attr("class", "visual-node");
 
 
     const label = svg.append("g")
@@ -91,7 +101,7 @@ async function drawBrainGraph() {
         .join("text")
         .text(d => d.label)
         .attr("class", "node-label")
-        .attr("dy", "-0.3em"); 
+        .attr("dy", d => `-${getNodeRadius(d) + 6}px`); // Position label above the node
 
 
     // --- Tooltip and Info Panel Logic ---
@@ -117,65 +127,114 @@ async function drawBrainGraph() {
 
         // Deselect all nodes first
         nodeGroup.classed("selected", false);
-        link.classed('highlighted', false); 
+        nodeGroup.style('opacity', 1); // Reset opacity before applying new selection
+        link.classed('highlighted', false);
+        selectedNodeData = null; // Clear previous selection data
+        copyButton.style('display', 'none'); // Hide button
 
         if (!isSelected) {
             // Select the current node group
             currentGroup.classed("selected", true);
+            selectedNodeData = d; // Store data of the selected node
 
             // Keep highlights for selected node
-            highlightConnections(d, true); 
+            highlightConnections(d, true);
 
             // Update info panel
+            const incomingIds = findIncomingConnections(d.id, links);
+            const outgoingIds = findOutgoingConnections(d.id, links);
+
             infoPanel.html(`
                 <h3>${d.label}</h3>
+                <p><strong>ID:</strong> ${d.id}</p>
                 <p><strong>Type:</strong> ${d.type || 'N/A'}</p>
                 ${d.description ? `<p><strong>Description:</strong> ${d.description}</p>` : ''}
-                ${d.parent ? `<p><strong>Part of:</strong> ${nodeMap.get(d.parent)?.label || d.parent}</p>` : ''}
-                ${renderConnections(d, 'Connections To:', findOutgoingConnections(d.id, links), nodeMap)}
-                ${renderConnections(d, 'Connections From:', findIncomingConnections(d.id, links), nodeMap)}
-                 ${renderConnections(d, 'Children:', d.children, nodeMap)}
+                ${d.parent ? `<p><strong>Parent:</strong> ${nodeMap.get(d.parent)?.label || d.parent}</p>` : ''}
+                ${renderRelatedNodes('Inputs From:', incomingIds, nodeMap)}
+                ${renderRelatedNodes('Outputs To:', outgoingIds, nodeMap)}
+                ${renderRelatedNodes('Children:', d.children, nodeMap)}
             `);
-            d3.select("#node-info h2").text("Node Details"); 
+            d3.select("#node-info h2").text("Node Details");
+            copyButton.style('display', 'block').classed('copied', false).text('Copy Node Data'); // Show and reset button
+
         } else {
              // If clicking already selected node, deselect it and clear panel
-             highlightConnections(d, false); 
-             infoPanel.html(''); 
-             d3.select("#node-info h2").text("Select a Node"); 
+             highlightConnections(d, false); // This will reset opacity if nothing else is selected
+             infoPanel.html('');
+             d3.select("#node-info h2").text("Select a Node");
+             copyButton.style('display', 'none'); // Hide button
+             selectedNodeData = null;
         }
          // Prevent drag start from interfering with click
         event.stopPropagation();
     });
 
-    function highlightConnections(selectedNode, highlight) {
-        // Highlight links connected to the selected node
-        link.classed('highlighted', l => highlight && (l.source === selectedNode || l.target === selectedNode));
+    // --- Copy Button Logic ---
+    copyButton.on('click', () => {
+        if (!selectedNodeData) return;
 
-         // Dim non-connected nodes and non-selected node itself if highlighting
-         if (highlight) {
-             nodeGroup.style('opacity', n => isConnected(selectedNode, n) ? 1 : 0.3);
-             d3.select(nodeGroup.nodes().find(gn => d3.select(gn).datum() === selectedNode)) 
-                 .style('opacity', 1); 
-         } else {
-             // Reset opacity if not highlighting (and nothing is selected)
-             if (!d3.select('.node-group.selected').node()) {
-                 nodeGroup.style('opacity', 1);
-             } else {
-                // If something else is selected, maintain its highlights
-                const currentlySelectedNode = d3.select('.node-group.selected').datum();
-                if (currentlySelectedNode) {
-                     nodeGroup.style('opacity', n => isConnected(currentlySelectedNode, n) ? 1 : 0.3);
-                     d3.select('.node-group.selected').style('opacity', 1);
-                 } else {
-                     nodeGroup.style('opacity', 1); 
-                 }
-             }
-         }
+        // Prepare data for copying (include derived inputs/outputs)
+        const dataToCopy = {
+            id: selectedNodeData.id,
+            label: selectedNodeData.label,
+            type: selectedNodeData.type,
+            description: selectedNodeData.description,
+            parent: selectedNodeData.parent,
+            children: selectedNodeData.children || [],
+            outputs_to: findOutgoingConnections(selectedNodeData.id, links),
+            inputs_from: findIncomingConnections(selectedNodeData.id, links),
+            // Optionally add raw connections if needed
+            // connections: selectedNodeData.connections || []
+        };
+
+        const jsonString = JSON.stringify(dataToCopy, null, 2); // Pretty print JSON
+
+        navigator.clipboard.writeText(jsonString).then(() => {
+            // Success feedback
+            copyButton.text('Copied!');
+            copyButton.classed('copied', true);
+            setTimeout(() => {
+                copyButton.text('Copy Node Data');
+                copyButton.classed('copied', false);
+            }, 1500); // Reset button text after 1.5 seconds
+        }).catch(err => {
+            console.error('Failed to copy data: ', err);
+            // Optional: Show error feedback to user
+             copyButton.text('Error Copying');
+             setTimeout(() => {
+                 copyButton.text('Copy Node Data');
+             }, 1500);
+        });
+    });
+
+
+    function highlightConnections(selectedNode, highlight) {
+         const isAnythingSelected = !!d3.select('.node-group.selected').node();
+
+        // Determine which node to base highlighting on
+        const nodeToHighlight = highlight ? selectedNode : (isAnythingSelected ? d3.select('.node-group.selected').datum() : null);
+
+         // Highlight relevant links
+         link.classed('highlighted', l =>
+             nodeToHighlight && (l.source === nodeToHighlight || l.target === nodeToHighlight)
+         );
+
+        // Adjust node opacity
+        if (nodeToHighlight) {
+            nodeGroup.style('opacity', n => isConnected(nodeToHighlight, n) ? 1 : 0.3);
+            // Ensure the main highlighted node is fully visible
+            d3.select(nodeGroup.nodes().find(gn => d3.select(gn).datum() === nodeToHighlight))
+              .style('opacity', 1);
+        } else {
+            // No node selected or highlighted, reset all opacities
+            nodeGroup.style('opacity', 1);
+        }
     }
 
     // Helper to check connection (includes self-connection for opacity logic)
     function isConnected(nodeA, nodeB) {
-        if (nodeA === nodeB) return true; 
+        if (!nodeA) return true; // If no node is selected/hovered, all are considered "connected" for opacity reset
+        if (nodeA === nodeB) return true;
         return links.some(l => (l.source === nodeA && l.target === nodeB) || (l.source === nodeB && l.target === nodeA));
      }
 
@@ -183,18 +242,18 @@ async function drawBrainGraph() {
     function findIncomingConnections(nodeId, allLinks) {
         return allLinks.filter(l => l.target.id === nodeId).map(l => l.source.id);
     }
-    // Added function to find outgoing connections for clarity in info panel
-     function findOutgoingConnections(nodeId, allLinks) {
+
+    function findOutgoingConnections(nodeId, allLinks) {
         return allLinks.filter(l => l.source.id === nodeId).map(l => l.target.id);
     }
 
 
-     function renderConnections(node, title, connectionIds, map) {
-        if (!connectionIds || connectionIds.length === 0) return '';
-        let html = `<p><strong>${title}</strong></p><ul>`;
-        connectionIds.forEach(connId => {
+     function renderRelatedNodes(title, relatedNodeIds, map) {
+        if (!relatedNodeIds || relatedNodeIds.length === 0) return '';
+        let html = `<div class="section-title">${title}</div><ul>`;
+        relatedNodeIds.forEach(connId => {
             const connectedNode = map.get(connId);
-            html += `<li>${connectedNode ? connectedNode.label : connId}</li>`;
+            html += `<li>${connectedNode ? connectedNode.label : connId} (${connId})</li>`; // Show label and ID
         });
         html += '</ul>';
         return html;
@@ -213,13 +272,16 @@ async function drawBrainGraph() {
         // Update node group positions
         nodeGroup.attr("transform", d => `translate(${d.x},${d.y})`);
 
-        // Update label positions (relative to group, already centered by transform)
+        // Update label positions (relative to group)
+        label.attr("x", d => 0) // Centered horizontally by group transform
+             .attr("y", d => 0); // Centered vertically by group transform (but offset by dy)
+
     });
 
 
     // --- Zooming and Panning ---
     const zoom = d3.zoom()
-        .scaleExtent([0.1, 4]) 
+        .scaleExtent([0.1, 4])
         .on("zoom", (event) => {
             svg.attr("transform", event.transform);
         });
@@ -232,6 +294,8 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0.3).restart();
             d.fx = d.x;
             d.fy = d.y;
+             // Prevent click event from firing after drag starts
+             event.sourceEvent.stopPropagation();
         }
 
         function dragged(event, d) {
@@ -241,10 +305,8 @@ async function drawBrainGraph() {
 
         function dragended(event, d) {
             if (!event.active) simulation.alphaTarget(0);
-            // Don't nullify fx/fy immediately on drag end if node was clicked
-            // Let the click handler manage selection state.
-            // If not selected after click logic, then release.
-            const group = d3.select(this); 
+            // Only release fixed position if the node is NOT selected after drag/click sequence
+             const group = d3.select(this);
              if (!group.classed('selected')) {
                  d.fx = null;
                  d.fy = null;

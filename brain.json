@@ -2,18 +2,23 @@
   "nodes": [
     {
       "id": "root",
-      "label": "Root Node",
+      "label": "Brain Overview",
       "type": "root",
+      "description": "Top-level functional areas of the brain.",
       "children": [
         "sensory_input",
         "decision_making",
-        "motor_output"
+        "motor_output",
+        "language_processing",
+        "memory_storage"
       ]
     },
     {
       "id": "sensory_input",
       "label": "Sensory Input",
       "type": "area",
+      "parent": "root",
+      "description": "Receives and processes sensory information from the environment.",
       "children": [
         "visual_cortex",
         "auditory_cortex",
@@ -27,7 +32,8 @@
       "parent": "sensory_input",
       "description": "Processes visual information from the eyes.",
       "connections": [
-        "decision_making"
+        "decision_making",
+        "language_processing"
       ]
     },
     {
@@ -38,7 +44,8 @@
       "description": "Processes auditory information from the ears.",
       "connections": [
         "decision_making",
-        "language_processing"
+        "language_processing",
+        "wernickes_area"
       ]
     },
     {
@@ -49,17 +56,25 @@
       "description": "Processes touch, temperature, and pain signals.",
       "connections": [
         "decision_making",
-        "motor_output"
+        "motor_output",
+        "spinal_cord"
       ]
     },
     {
       "id": "decision_making",
-      "label": "Decision Making",
+      "label": "Decision Making & Emotion",
       "type": "area",
+      "parent": "root",
+      "description": "Higher-level cognitive functions and emotional processing.",
       "children": [
         "prefrontal_cortex",
         "amygdala",
         "hippocampus"
+      ],
+      "connections": [
+        "sensory_input",
+        "motor_output",
+        "memory_storage"
       ]
     },
     {
@@ -70,7 +85,8 @@
       "description": "Involved in planning, complex cognitive behavior, personality expression, decision making, and moderating social behavior.",
       "connections": [
         "motor_output",
-        "memory_storage"
+        "memory_storage",
+        "amygdala"
       ]
     },
     {
@@ -81,7 +97,8 @@
       "description": "Processes emotions, particularly fear and pleasure.",
       "connections": [
         "hippocampus",
-        "prefrontal_cortex"
+        "prefrontal_cortex",
+        "memory_storage"
       ]
     },
     {
@@ -99,9 +116,16 @@
       "id": "motor_output",
       "label": "Motor Output",
       "type": "area",
+      "parent": "root",
+      "description": "Controls and coordinates bodily movements.",
       "children": [
         "motor_cortex",
         "cerebellum"
+      ],
+      "connections": [
+        "decision_making",
+        "somatosensory_cortex",
+        "spinal_cord"
       ]
     },
     {
@@ -111,7 +135,10 @@
       "parent": "motor_output",
       "description": "Controls voluntary movements.",
       "connections": [
-        "spinal_cord"
+        "spinal_cord",
+        "cerebellum",
+        "language_processing",
+        "brocas_area"
       ]
     },
     {
@@ -128,6 +155,7 @@
       "id": "language_processing",
       "label": "Language Processing",
       "type": "area",
+      "parent": "root",
       "description": "Areas involved in understanding and producing language.",
       "children": [
         "wernickes_area",
@@ -165,6 +193,7 @@
       "id": "memory_storage",
       "label": "Memory Storage",
       "type": "area",
+      "parent": "root",
       "description": "Distributed network responsible for storing memories.",
       "connections": [
         "hippocampus",
@@ -184,131 +213,44 @@
     }
   ],
   "connections": [
-    {
-      "from": "visual_cortex",
-      "to": "decision_making",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "auditory_cortex",
-      "to": "decision_making",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "auditory_cortex",
-      "to": "language_processing",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "somatosensory_cortex",
-      "to": "decision_making",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "somatosensory_cortex",
-      "to": "motor_output",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "prefrontal_cortex",
-      "to": "motor_output",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "prefrontal_cortex",
-      "to": "memory_storage",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "amygdala",
-      "to": "hippocampus",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "amygdala",
-      "to": "prefrontal_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "hippocampus",
-      "to": "memory_storage",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "hippocampus",
-      "to": "amygdala",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "motor_cortex",
-      "to": "spinal_cord",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "cerebellum",
-      "to": "motor_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "language_processing",
-      "to": "auditory_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "language_processing",
-      "to": "visual_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "language_processing",
-      "to": "motor_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "wernickes_area",
-      "to": "brocas_area",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "wernickes_area",
-      "to": "auditory_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "brocas_area",
-      "to": "wernickes_area",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "brocas_area",
-      "to": "motor_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "memory_storage",
-      "to": "hippocampus",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "memory_storage",
-      "to": "prefrontal_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "memory_storage",
-      "to": "amygdala",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "spinal_cord",
-      "to": "somatosensory_cortex",
-      "type": "neural_pathway"
-    },
-    {
-      "from": "spinal_cord",
-      "to": "motor_cortex",
-      "type": "neural_pathway"
-    }
+    {"from": "visual_cortex", "to": "decision_making", "type": "neural_pathway"},
+    {"from": "visual_cortex", "to": "language_processing", "type": "neural_pathway"},
+    {"from": "auditory_cortex", "to": "decision_making", "type": "neural_pathway"},
+    {"from": "auditory_cortex", "to": "language_processing", "type": "neural_pathway"},
+    {"from": "auditory_cortex", "to": "wernickes_area", "type": "neural_pathway"},
+    {"from": "somatosensory_cortex", "to": "decision_making", "type": "neural_pathway"},
+    {"from": "somatosensory_cortex", "to": "motor_output", "type": "neural_pathway"},
+    {"from": "somatosensory_cortex", "to": "spinal_cord", "type": "neural_pathway"},
+    {"from": "prefrontal_cortex", "to": "motor_output", "type": "neural_pathway"},
+    {"from": "prefrontal_cortex", "to": "memory_storage", "type": "neural_pathway"},
+    {"from": "prefrontal_cortex", "to": "amygdala", "type": "neural_pathway"},
+    {"from": "amygdala", "to": "hippocampus", "type": "neural_pathway"},
+    {"from": "amygdala", "to": "prefrontal_cortex", "type": "neural_pathway"},
+    {"from": "amygdala", "to": "memory_storage", "type": "neural_pathway"},
+    {"from": "hippocampus", "to": "memory_storage", "type": "neural_pathway"},
+    {"from": "hippocampus", "to": "amygdala", "type": "neural_pathway"},
+    {"from": "motor_cortex", "to": "spinal_cord", "type": "neural_pathway"},
+    {"from": "motor_cortex", "to": "cerebellum", "type": "neural_pathway"},
+    {"from": "motor_cortex", "to": "language_processing", "type": "neural_pathway"},
+    {"from": "motor_cortex", "to": "brocas_area", "type": "neural_pathway"},
+    {"from": "cerebellum", "to": "motor_cortex", "type": "neural_pathway"},
+    {"from": "language_processing", "to": "auditory_cortex", "type": "neural_pathway"},
+    {"from": "language_processing", "to": "visual_cortex", "type": "neural_pathway"},
+    {"from": "language_processing", "to": "motor_cortex", "type": "neural_pathway"},
+    {"from": "wernickes_area", "to": "brocas_area", "type": "neural_pathway"},
+    {"from": "wernickes_area", "to": "auditory_cortex", "type": "neural_pathway"},
+    {"from": "brocas_area", "to": "wernickes_area", "type": "neural_pathway"},
+    {"from": "brocas_area", "to": "motor_cortex", "type": "neural_pathway"},
+    {"from": "memory_storage", "to": "hippocampus", "type": "neural_pathway"},
+    {"from": "memory_storage", "to": "prefrontal_cortex", "type": "neural_pathway"},
+    {"from": "memory_storage", "to": "amygdala", "type": "neural_pathway"},
+    {"from": "spinal_cord", "to": "somatosensory_cortex", "type": "neural_pathway"},
+    {"from": "spinal_cord", "to": "motor_cortex", "type": "neural_pathway"},
+    {"from": "decision_making", "to": "sensory_input", "type": "feedback_loop"},
+    {"from": "decision_making", "to": "motor_output", "type": "command"},
+    {"from": "decision_making", "to": "memory_storage", "type": "memory_access"},
+    {"from": "motor_output", "to": "decision_making", "type": "feedback_loop"},
+    {"from": "motor_output", "to": "somatosensory_cortex", "type": "feedback_loop"},
+    {"from": "motor_output", "to": "spinal_cord", "type": "command"}
   ]
 }
-

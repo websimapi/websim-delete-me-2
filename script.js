@@ -1,5 +1,11 @@
 import * as d3 from "d3";
 
+// --- Websim Setup ---
+// Ensure WebsimSocket is loaded before this script runs (added in index.html)
+// @ts-ignore - Assume WebsimSocket is globally available via script tag
+const room = new WebsimSocket();
+// --- End Websim Setup ---
+
 async function drawBrainGraph() {
     const data = await d3.json("/brain.json");
 
@@ -31,7 +37,7 @@ async function drawBrainGraph() {
         }
     });
 
-     // 3. Combine all links
+    // 3. Combine all links
     const allLinks = [...connectionLinks, ...parentChildLinks];
 
     const nodes = data.nodes;
@@ -43,11 +49,9 @@ async function drawBrainGraph() {
     const nodeInfoContainer = d3.select("#node-info"); 
     const copyNodeDataButton = d3.select("#copy-node-data-button"); 
     const interactionHistoryList = d3.select("#history-list");
-    const copyHistoryButton = d3.select("#copy-history-button");
-    const clearHistoryButton = d3.select("#clear-history-button");
+    const copyMyHistoryButton = d3.select("#copy-my-history-button"); // Renamed button
 
     let selectedNodeData = null; 
-    let interactionHistory = []; // Will store { type, id, label, timestamp }
 
     const sidebarWidth = document.getElementById('sidebar').offsetWidth;
     const containerRect = container.node().getBoundingClientRect();
@@ -131,7 +135,7 @@ async function drawBrainGraph() {
         const currentGroup = d3.select(event.currentTarget);
         const isSelected = currentGroup.classed("selected");
 
-        // Always log the click event itself
+        // Log the click event to persistent storage
         addToHistory(d, 'click');
 
         nodeGroup.classed("selected", false); // Deselect others
@@ -152,14 +156,9 @@ async function drawBrainGraph() {
             selectedNodeData = d;
             d.fx = d.x; // Fix position on select
             d.fy = d.y;
-
             highlightConnections(d, true, allLinks);
-
             updateInfoPanel(d, allLinks, nodeMap);
             copyNodeDataButton.style('display', 'block').classed('copied', false).text('Copy Node Data');
-
-            // History is already added above
-
         } else {
             // Deselected the node
             d.fx = null; // Unfix position on deselect
@@ -170,72 +169,119 @@ async function drawBrainGraph() {
         event.stopPropagation();
     });
 
-    function addToHistory(nodeData, interactionType) {
-        interactionHistory.push({
-            type: interactionType,
-            id: nodeData.id,
-            label: nodeData.label,
-            timestamp: new Date().toISOString() // Add timestamp
-         });
-        renderHistory();
-        updateHistoryButtons();
+    // --- History Management (Using WebsimSocket) ---
+
+    async function addToHistory(nodeData, interactionType) {
+        try {
+            // Create a persistent record
+            await room.collection('interaction_v1').create({
+                type: interactionType,
+                node_id: nodeData.id,
+                node_label: nodeData.label,
+                // username and created_at are added automatically
+            });
+            // No need to manually render, the subscription will handle it
+        } catch (error) {
+            console.error("Failed to save interaction:", error);
+        }
     }
 
-    function renderHistory() {
-        interactionHistoryList.selectAll("li").remove();
+    // Function to render the history list from fetched data
+    function updateHistoryList(interactions) {
+        // getList() returns newest first, reverse for chronological display
+        const chronologicalInteractions = interactions.slice().reverse();
+
+        interactionHistoryList.selectAll("li").remove(); // Clear existing list items
+
         interactionHistoryList.selectAll("li")
-            .data(interactionHistory)
+            .data(chronologicalInteractions)
             .join("li")
-            // Display type along with label/id
+            .attr('title', d => `User: ${d.username || 'Unknown'} at ${new Date(d.created_at).toLocaleString()}`) // Add tooltip with username and time
             .html(d => `
-                <span class="history-type">${d.type.toUpperCase()}:</span>
-                <span class="history-label">${d.label}</span>
-                <span class="history-id">(${d.id})</span>
+                <span class="history-avatar-container">
+                    <img src="https://images.websim.ai/avatar/${d.username || 'default'}" alt="${d.username || '?'}" class="history-avatar"/>
+                </span>
+                <span class="history-details">
+                    <span class="history-type">${d.type.toUpperCase()}:</span>
+                    <span class="history-label">${d.node_label}</span>
+                    <span class="history-id">(${d.node_id})</span>
+                </span>
             `); // Using html to allow styling spans
 
         const listElement = interactionHistoryList.node();
         if (listElement) {
            listElement.scrollTop = listElement.scrollHeight; // Auto-scroll
         }
+
+        updateHistoryButtons(); // Update button state based on potentially new data
     }
 
-    function clearHistory() {
-        interactionHistory = [];
-        renderHistory();
-        updateHistoryButtons();
-    }
+    // Subscribe to changes in the interaction collection
+    room.collection('interaction_v1').subscribe(updateHistoryList);
 
-    function updateHistoryButtons() {
-        const hasHistory = interactionHistory.length > 0;
-        copyHistoryButton.property("disabled", !hasHistory);
-        clearHistoryButton.property("disabled", !hasHistory);
-        if(!hasHistory) {
-             copyHistoryButton.classed('copied', false).text('Copy History');
+    // Initial load of history
+    updateHistoryList(room.collection('interaction_v1').getList());
+
+
+    async function updateHistoryButtons() {
+        try {
+            const user = await room.getCurrentUser();
+            const userInteractions = room.collection('interaction_v1').filter({ username: user.username }).getList();
+            const hasUserHistory = userInteractions.length > 0;
+
+            copyMyHistoryButton.property("disabled", !hasUserHistory);
+            if (!hasUserHistory) {
+                 copyMyHistoryButton.classed('copied', false).text('Copy My History');
+            }
+        } catch (error) {
+            console.error("Error fetching current user for history buttons:", error);
+            copyMyHistoryButton.property("disabled", true); // Disable if user fetch fails
         }
     }
 
-    clearHistoryButton.on('click', clearHistory);
+    copyMyHistoryButton.on('click', async () => { // Renamed button listener
+        try {
+            const user = await room.getCurrentUser();
+            const userInteractions = room.collection('interaction_v1').filter({ username: user.username }).getList();
 
-    copyHistoryButton.on('click', () => {
-        if (interactionHistory.length === 0) return;
+            if (userInteractions.length === 0) return;
 
-        const historyString = JSON.stringify(interactionHistory, null, 2);
+            // Format data for copying (include username, type, label, id, timestamp)
+            const historyToCopy = userInteractions.map(item => ({
+                username: item.username,
+                type: item.type,
+                node_id: item.node_id,
+                node_label: item.node_label,
+                timestamp: item.created_at
+            }));
 
-        navigator.clipboard.writeText(historyString).then(() => {
-            copyHistoryButton.text('History Copied!');
-            copyHistoryButton.classed('copied', true);
-            setTimeout(() => {
-                copyHistoryButton.text('Copy History');
-                copyHistoryButton.classed('copied', false);
-            }, 1500);
-        }).catch(err => {
-            console.error('Failed to copy history: ', err);
-            copyHistoryButton.text('Error Copying');
-             setTimeout(() => {
-                 copyHistoryButton.text('Copy History');
-             }, 1500);
-        });
+            const historyString = JSON.stringify(historyToCopy, null, 2);
+
+            navigator.clipboard.writeText(historyString).then(() => {
+                copyMyHistoryButton.text('My History Copied!');
+                copyMyHistoryButton.classed('copied', true);
+                setTimeout(() => {
+                    copyMyHistoryButton.text('Copy My History');
+                    copyMyHistoryButton.classed('copied', false);
+                }, 1500);
+            }).catch(err => {
+                console.error('Failed to copy history: ', err);
+                copyMyHistoryButton.text('Error Copying');
+                 setTimeout(() => {
+                     copyMyHistoryButton.text('Copy My History');
+                 }, 1500);
+            });
+        } catch (error) {
+            console.error("Error preparing history for copying:", error);
+             copyMyHistoryButton.text('Error Getting User');
+                 setTimeout(() => {
+                     copyMyHistoryButton.text('Copy My History');
+                 }, 1500);
+        }
     });
+
+    // --- End History Management ---
+
 
     function updateInfoPanel(d, linksToUse, map) {
         const incomingIds = findIncomingConnections(d.id, linksToUse);
@@ -362,26 +408,24 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0.3).restart();
             d.fx = d.x;
             d.fy = d.y;
-            addToHistory(d, 'drag_start'); // Log drag start
+            // Log drag start to persistent storage
+            addToHistory(d, 'drag_start');
             event.sourceEvent.stopPropagation(); // Prevent triggering click on drag start
         }
 
         function dragged(event, d) {
             d.fx = event.x;
             d.fy = event.y;
-            // Avoid logging every single drag event for performance,
-            // just log start and end. If needed, could add throttled logging here.
         }
 
         function dragended(event, d) {
             if (!event.active) simulation.alphaTarget(0);
-            // Only unfix if the node is NOT currently selected
             if (!selectedNodeData || selectedNodeData.id !== d.id) {
                  d.fx = null;
                  d.fy = null;
              }
-            // If it IS selected, fx/fy remain set from the click handler
-             addToHistory(d, 'drag_end'); // Log drag end
+             // Log drag end to persistent storage
+             addToHistory(d, 'drag_end');
         }
 
         return d3.drag()
@@ -399,8 +443,6 @@ async function drawBrainGraph() {
             default: return 9;
         }
     }
-
-    updateHistoryButtons(); // Initialize button states
 
 }
 

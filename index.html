@@ -12,6 +12,7 @@
         }
       }
     </script>
+    <script src="/websim/websim-socket.js"></script>
 </head>
 <body>
     <h1>Interactive Brain Map</h1>
@@ -28,13 +29,12 @@
                 <button id="copy-node-data-button" class="copy-button" style="display: none;">Copy Node Data</button>
             </div>
             <div id="interaction-history">
-                <h2>Interaction History</h2>
-                <p>Nodes clicked in this session:</p>
+                <h2>Interaction History (Live)</h2>
+                <p>Interactions recorded:</p>
                 <ul id="history-list">
                     <!-- Clicked node history will appear here -->
                 </ul>
-                <button id="copy-history-button" class="copy-button" disabled>Copy History</button>
-                <button id="clear-history-button" class="clear-button" disabled>Clear History</button>
+                <button id="copy-my-history-button" class="copy-button" disabled>Copy My History</button>
             </div>
         </div>
     </div>

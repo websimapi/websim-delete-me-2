@@ -36,22 +36,35 @@ h1 {
     cursor: grabbing;
 }
 
-.node {
+/* Node group styling */
+.node-group {
+    cursor: pointer;
+}
+
+.visual-node {
     stroke: #fff;
     stroke-width: 1.5px;
-    cursor: pointer;
     transition: transform 0.1s ease-out, fill 0.2s ease;
 }
 
-.node:hover {
+.hover-target {
+    fill: transparent; /* Invisible */
+    stroke: none;
+    /* Make slightly larger to catch hover easily */
+    /* Radius is set dynamically in JS */
+}
+
+/* Apply hover effects to the visual part */
+.node-group:hover .visual-node {
     stroke: #000;
     stroke-width: 2px;
     transform: scale(1.1);
 }
 
-.node.selected {
+.node-group.selected .visual-node {
     stroke: #ffcc00; /* Gold stroke for selected */
     stroke-width: 3px;
+    transform: scale(1.1); /* Keep scale on selected */
 }
 
 .node-label {
@@ -67,6 +80,7 @@ h1 {
     stroke: #999;
     stroke-opacity: 0.6;
     stroke-width: 1.5px;
+    transition: stroke 0.2s ease, stroke-opacity 0.2s ease, stroke-width 0.2s ease; /* Added transition */
 }
 
 .link.highlighted {
@@ -74,7 +88,6 @@ h1 {
     stroke-opacity: 1;
     stroke-width: 2.5px;
 }
-
 
 #node-info {
     width: 300px;
@@ -129,10 +142,12 @@ h1 {
     pointer-events: none; /* Avoid tooltip blocking mouse events */
     opacity: 0;
     transition: opacity 0.2s;
+    z-index: 10; /* Ensure tooltip is above other elements */
 }
 
-/* Style adjustments for different node types */
-.node.area { fill: #1f77b4; } /* Blue */
-.node.region { fill: #ff7f0e; } /* Orange */
-.node.pathway { fill: #2ca02c; } /* Green */
-.node.root { fill: #d62728; } /* Red */
+/* Style adjustments for different node types - applied to visual node */
+.node-type-area .visual-node { fill: #1f77b4; } /* Blue */
+.node-type-region .visual-node { fill: #ff7f0e; } /* Orange */
+.node-type-pathway .visual-node { fill: #2ca02c; } /* Green */
+.node-type-root .visual-node { fill: #d62728; } /* Red */
+.node-type-default .visual-node { fill: #7f7f7f; } /* Grey for default */

@@ -4,7 +4,7 @@
       "id": "root",
       "label": "Brain Overview",
       "type": "root",
-      "description": "A conceptual overview of the major functional areas and key structures involved in processing information and coordinating behavior.",
+      "description": "Top-level functional areas of the brain.",
       "children": [
         "sensory_input",
         "decision_making",
@@ -31,7 +31,6 @@
       "type": "region",
       "parent": "sensory_input",
       "description": "Processes visual information from the eyes.",
-      "function_summary": "Interprets shape, color, movement.",
       "connections": [
         "decision_making",
         "language_processing"
@@ -43,7 +42,6 @@
       "type": "region",
       "parent": "sensory_input",
       "description": "Processes auditory information from the ears.",
-      "function_summary": "Interprets pitch, volume, sound location.",
       "connections": [
         "decision_making",
         "language_processing",
@@ -55,8 +53,7 @@
       "label": "Somatosensory Cortex",
       "type": "region",
       "parent": "sensory_input",
-      "description": "Processes touch, temperature, and pain signals from the body.",
-      "function_summary": "Creates body map for touch perception.",
+      "description": "Processes touch, temperature, and pain signals.",
       "connections": [
         "decision_making",
         "motor_output",
@@ -69,7 +66,6 @@
       "type": "area",
       "parent": "root",
       "description": "Higher-level cognitive functions and emotional processing.",
-      "function_summary": "Planning, judgment, emotional response.",
       "children": [
         "prefrontal_cortex",
         "amygdala",
@@ -87,7 +83,6 @@
       "type": "region",
       "parent": "decision_making",
       "description": "Involved in planning, complex cognitive behavior, personality expression, decision making, and moderating social behavior.",
-      "function_summary": "Executive functions, working memory.",
       "connections": [
         "motor_output",
         "memory_storage",
@@ -99,8 +94,7 @@
       "label": "Amygdala",
       "type": "region",
       "parent": "decision_making",
-      "description": "Processes emotions, particularly fear and pleasure. Key role in emotional memory.",
-      "function_summary": "Fear processing, emotional tagging of memories.",
+      "description": "Processes emotions, particularly fear and pleasure.",
       "connections": [
         "hippocampus",
         "prefrontal_cortex",
@@ -112,8 +106,7 @@
       "label": "Hippocampus",
       "type": "region",
       "parent": "decision_making",
-      "description": "Plays a major role in learning and the formation of new memories.",
-      "function_summary": "Memory formation (episodic, spatial).",
+      "description": "Plays a major role in learning and memory.",
       "connections": [
         "memory_storage",
         "amygdala"
@@ -125,7 +118,6 @@
       "type": "area",
       "parent": "root",
       "description": "Controls and coordinates bodily movements.",
-      "function_summary": "Initiates and refines movement commands.",
       "children": [
         "motor_cortex",
         "cerebellum"
@@ -141,8 +133,7 @@
       "label": "Motor Cortex",
       "type": "region",
       "parent": "motor_output",
-      "description": "Controls voluntary movements by sending signals down the spinal cord.",
-      "function_summary": "Execution of voluntary muscle movements.",
+      "description": "Controls voluntary movements.",
       "connections": [
         "spinal_cord",
         "cerebellum",
@@ -156,7 +147,6 @@
       "type": "region",
       "parent": "motor_output",
       "description": "Coordinates voluntary movements such as posture, balance, coordination, and speech, resulting in smooth and balanced muscular activity.",
-      "function_summary": "Motor control, coordination, balance.",
       "connections": [
         "motor_cortex"
       ]
@@ -167,7 +157,6 @@
       "type": "area",
       "parent": "root",
       "description": "Areas involved in understanding and producing language.",
-      "function_summary": "Language comprehension and production.",
       "children": [
         "wernickes_area",
         "brocas_area"
@@ -184,7 +173,6 @@
       "type": "region",
       "parent": "language_processing",
       "description": "Involved in the comprehension of written and spoken language.",
-      "function_summary": "Understanding language.",
       "connections": [
         "brocas_area",
         "auditory_cortex"
@@ -195,8 +183,7 @@
       "label": "Broca's Area",
       "type": "region",
       "parent": "language_processing",
-      "description": "Involved in speech production and language output.",
-      "function_summary": "Producing speech.",
+      "description": "Involved in speech production.",
       "connections": [
         "wernickes_area",
         "motor_cortex"
@@ -207,8 +194,7 @@
       "label": "Memory Storage",
       "type": "area",
       "parent": "root",
-      "description": "Represents the distributed network across the brain responsible for storing various types of long-term memories.",
-      "function_summary": "Long-term retention of information.",
+      "description": "Distributed network responsible for storing memories.",
       "connections": [
         "hippocampus",
         "prefrontal_cortex",
@@ -219,8 +205,7 @@
       "id": "spinal_cord",
       "label": "Spinal Cord",
       "type": "pathway",
-      "description": "Transmits neural signals between the brain and the rest of the body.",
-      "function_summary": "Brain-body communication highway.",
+      "description": "Transmits signals between the brain and the rest of the body.",
       "connections": [
         "motor_cortex",
         "somatosensory_cortex"

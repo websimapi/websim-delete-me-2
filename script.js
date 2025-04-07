@@ -28,24 +28,23 @@ async function drawBrainGraph() {
     svgElement.attr("width", width).attr("height", height);
     svgElement.attr("viewBox", [-width / 2, -height / 2, width, height]);
 
-    // --- Drag State ---
-    let isDragging = false; // Flag to track drag state
 
     // --- Simulation Setup ---
     const simulation = d3.forceSimulation(nodes)
-        .force("link", d3.forceLink(links).id(d => d.id).distance(70).strength(0.5))
-        .force("charge", d3.forceManyBody().strength(-150)) // Repulsion force
-        .force("center", d3.forceCenter(0, 0).strength(0.1)) // Centering force
-        .force("collision", d3.forceCollide().radius(d => getNodeRadius(d) + 5)); // Prevent overlap
+        .force("link", d3.forceLink(links).id(d => d.id).distance(80).strength(0.6)) 
+        .force("charge", d3.forceManyBody().strength(-200)) 
+        .force("center", d3.forceCenter(0, 0).strength(0.1)) 
+        .force("collision", d3.forceCollide().radius(d => getNodeRadius(d) + 8)); 
+
 
     // --- SVG Element Creation ---
-    const svg = svgElement.append("g"); // Group for zooming/panning
+    const svg = svgElement.append("g"); 
 
-    // Arrowhead definition
+    // Arrowhead definition 
     svg.append("defs").append("marker")
         .attr("id", "arrowhead")
         .attr("viewBox", "-0 -5 10 10")
-        .attr("refX", 20) // Position arrowhead at the end of the line
+        .attr("refX", 18) 
         .attr("refY", 0)
         .attr("orient", "auto")
         .attr("markerWidth", 6)
@@ -63,16 +62,27 @@ async function drawBrainGraph() {
         .data(links)
         .join("line")
         .attr("class", "link")
-        .attr("marker-end", "url(#arrowhead)"); // Add arrowhead
+        .attr("marker-end", "url(#arrowhead)");
 
-    const node = svg.append("g")
+    // Create node groups
+    const nodeGroup = svg.append("g")
         .attr("class", "nodes")
-        .selectAll("circle")
+        .selectAll("g")
         .data(nodes)
-        .join("circle")
+        .join("g")
+        .attr("class", d => `node-group node-type-${d.type || 'default'}`) 
+        .call(drag(simulation)); 
+
+    // Invisible hover target circle (larger)
+    nodeGroup.append("circle")
+        .attr("r", d => getNodeRadius(d) + 5) 
+        .attr("class", "hover-target");
+
+    // Visible node circle
+    nodeGroup.append("circle")
         .attr("r", getNodeRadius)
-        .attr("class", d => `node ${d.type || 'default'}`) // Add type as class
-        .call(drag(simulation)); // Enable dragging
+        .attr("class", "visual-node"); 
+
 
     const label = svg.append("g")
         .attr("class", "labels")
@@ -81,77 +91,103 @@ async function drawBrainGraph() {
         .join("text")
         .text(d => d.label)
         .attr("class", "node-label")
-        .attr("dy", d => -getNodeRadius(d) - 4); // Position above node
+        .attr("dy", "-0.3em"); 
 
 
     // --- Tooltip and Info Panel Logic ---
-    node.on("mouseover", (event, d) => {
-        if (isDragging) return; // Prevent hover effects during drag
-
+    // Attach events to the node group
+    nodeGroup.on("mouseover", (event, d) => {
         tooltip.transition().duration(200).style("opacity", .9);
         tooltip.html(d.label)
                .style("left", (event.pageX + 10) + "px")
                .style("top", (event.pageY - 28) + "px");
 
-        // Highlight connected links and nodes
+        // Highlight connections for hovered node
         highlightConnections(d, true);
 
     }).on("mouseout", (event, d) => {
-        if (isDragging) return; // Prevent hover effects during drag
-
         tooltip.transition().duration(500).style("opacity", 0);
+         // Only remove highlight if the node is not selected
          if (!d3.select(event.currentTarget).classed('selected')) {
             highlightConnections(d, false);
          }
     }).on("click", (event, d) => {
-         if (event.defaultPrevented) return; // Ignore click if drag occurred before end
+        const currentGroup = d3.select(event.currentTarget);
+        const isSelected = currentGroup.classed("selected");
 
-        // Remove selection from previously selected node
-        node.classed("selected", false);
-         // Clear all highlights before applying new ones
-         link.classed('highlighted', false);
+        // Deselect all nodes first
+        nodeGroup.classed("selected", false);
+        link.classed('highlighted', false); 
 
-        // Select the current node
-        d3.select(event.currentTarget).classed("selected", true);
+        if (!isSelected) {
+            // Select the current node group
+            currentGroup.classed("selected", true);
 
-        // Keep highlights for selected node
-        highlightConnections(d, true); // Highlight connections for the clicked node
+            // Keep highlights for selected node
+            highlightConnections(d, true); 
 
-
-        // Update info panel
-        infoPanel.html(`
-            <h3>${d.label}</h3>
-            <p><strong>Type:</strong> ${d.type || 'N/A'}</p>
-            ${d.function_summary ? `<p><strong>Function:</strong> ${d.function_summary}</p>` : ''}
-            ${d.description ? `<p><strong>Description:</strong> ${d.description}</p>` : ''}
-            ${d.parent ? `<p><strong>Part of:</strong> ${nodeMap.get(d.parent)?.label || d.parent}</p>` : ''}
-            ${renderConnections(d, 'Connections To:', d.connections, nodeMap)}
-            ${renderConnections(d, 'Connections From:', findIncomingConnections(d.id, links), nodeMap)}
-             ${renderConnections(d, 'Children:', d.children, nodeMap)}
-        `);
-        d3.select("#node-info h2").text("Node Details"); // Reset title
+            // Update info panel
+            infoPanel.html(`
+                <h3>${d.label}</h3>
+                <p><strong>Type:</strong> ${d.type || 'N/A'}</p>
+                ${d.description ? `<p><strong>Description:</strong> ${d.description}</p>` : ''}
+                ${d.parent ? `<p><strong>Part of:</strong> ${nodeMap.get(d.parent)?.label || d.parent}</p>` : ''}
+                ${renderConnections(d, 'Connections To:', findOutgoingConnections(d.id, links), nodeMap)}
+                ${renderConnections(d, 'Connections From:', findIncomingConnections(d.id, links), nodeMap)}
+                 ${renderConnections(d, 'Children:', d.children, nodeMap)}
+            `);
+            d3.select("#node-info h2").text("Node Details"); 
+        } else {
+             // If clicking already selected node, deselect it and clear panel
+             highlightConnections(d, false); 
+             infoPanel.html(''); 
+             d3.select("#node-info h2").text("Select a Node"); 
+        }
+         // Prevent drag start from interfering with click
+        event.stopPropagation();
     });
 
     function highlightConnections(selectedNode, highlight) {
-         link.classed('highlighted', l => highlight && (l.source === selectedNode || l.target === selectedNode));
+        // Highlight links connected to the selected node
+        link.classed('highlighted', l => highlight && (l.source === selectedNode || l.target === selectedNode));
 
-         // Optional: highlight connected nodes as well (could be visually noisy)
-         // node.style('opacity', n => {
-         //     if (!highlight) return 1; // Reset opacity if not highlighting
-         //     return isConnected(selectedNode, n) ? 1 : 0.3;
-         // });
+         // Dim non-connected nodes and non-selected node itself if highlighting
+         if (highlight) {
+             nodeGroup.style('opacity', n => isConnected(selectedNode, n) ? 1 : 0.3);
+             d3.select(nodeGroup.nodes().find(gn => d3.select(gn).datum() === selectedNode)) 
+                 .style('opacity', 1); 
+         } else {
+             // Reset opacity if not highlighting (and nothing is selected)
+             if (!d3.select('.node-group.selected').node()) {
+                 nodeGroup.style('opacity', 1);
+             } else {
+                // If something else is selected, maintain its highlights
+                const currentlySelectedNode = d3.select('.node-group.selected').datum();
+                if (currentlySelectedNode) {
+                     nodeGroup.style('opacity', n => isConnected(currentlySelectedNode, n) ? 1 : 0.3);
+                     d3.select('.node-group.selected').style('opacity', 1);
+                 } else {
+                     nodeGroup.style('opacity', 1); 
+                 }
+             }
+         }
     }
 
-    // Helper to check connection (only needed if highlighting connected nodes)
-    // function isConnected(nodeA, nodeB) {
-    //    if (nodeA === nodeB) return true;
-    //    return links.some(l => (l.source === nodeA && l.target === nodeB) || (l.source === nodeB && l.target === nodeA));
-    // }
+    // Helper to check connection (includes self-connection for opacity logic)
+    function isConnected(nodeA, nodeB) {
+        if (nodeA === nodeB) return true; 
+        return links.some(l => (l.source === nodeA && l.target === nodeB) || (l.source === nodeB && l.target === nodeA));
+     }
 
 
     function findIncomingConnections(nodeId, allLinks) {
         return allLinks.filter(l => l.target.id === nodeId).map(l => l.source.id);
     }
+    // Added function to find outgoing connections for clarity in info panel
+     function findOutgoingConnections(nodeId, allLinks) {
+        return allLinks.filter(l => l.source.id === nodeId).map(l => l.target.id);
+    }
+
 
      function renderConnections(node, title, connectionIds, map) {
         if (!connectionIds || connectionIds.length === 0) return '';
@@ -167,25 +203,23 @@ async function drawBrainGraph() {
 
     // --- Simulation Tick ---
     simulation.on("tick", () => {
+        // Update link positions
         link
             .attr("x1", d => d.source.x)
             .attr("y1", d => d.source.y)
             .attr("x2", d => d.target.x)
             .attr("y2", d => d.target.y);
 
-        node
-            .attr("cx", d => d.x)
-            .attr("cy", d => d.y);
+        // Update node group positions
+        nodeGroup.attr("transform", d => `translate(${d.x},${d.y})`);
 
-        label
-            .attr("x", d => d.x)
-            .attr("y", d => d.y);
+        // Update label positions (relative to group, already centered by transform)
     });
 
 
     // --- Zooming and Panning ---
     const zoom = d3.zoom()
-        .scaleExtent([0.1, 4]) // Zoom limits
+        .scaleExtent([0.1, 4]) 
         .on("zoom", (event) => {
             svg.attr("transform", event.transform);
         });
@@ -198,10 +232,6 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0.3).restart();
             d.fx = d.x;
             d.fy = d.y;
-            isDragging = true; // Set dragging flag
-             // Optional: Style adjustments during drag
-             // d3.select(this).raise().classed("dragging", true);
-             tooltip.style("opacity", 0); // Hide tooltip immediately on drag start
         }
 
         function dragged(event, d) {
@@ -211,31 +241,13 @@ async function drawBrainGraph() {
 
         function dragended(event, d) {
             if (!event.active) simulation.alphaTarget(0);
-            d.fx = null;
-            d.fy = null;
-             isDragging = false; // Clear dragging flag
-             // d3.select(this).classed("dragging", false);
-
-             // Re-trigger mouseover if cursor is still over the node after drag
-             // This handles the case where mouseout didn't fire because isDragging was true
-             const pointer = d3.pointer(event, svg.node());
-             const elements = document.elementsFromPoint(event.sourceEvent.clientX, event.sourceEvent.clientY);
-             const currentTargetElement = event.sourceEvent.target; // The circle element being dragged
-             if (elements.includes(currentTargetElement)) {
-                 // Manually trigger mouseover logic if needed
-                 if (!d3.select(currentTargetElement).classed('selected')) {
-                     highlightConnections(d, false); // Ensure highlights are off if not selected
-                 }
-                  highlightConnections(d, true); // Re-apply hover highlights
-                  tooltip.transition().duration(200).style("opacity", .9);
-                  tooltip.html(d.label)
-                      .style("left", (event.sourceEvent.pageX + 10) + "px")
-                      .style("top", (event.sourceEvent.pageY - 28) + "px");
-             } else {
-                 // If mouse is no longer over the node, ensure highlights are cleared (if not selected)
-                 if (!d3.select(currentTargetElement).classed('selected')) {
-                     highlightConnections(d, false);
-                 }
+            // Don't nullify fx/fy immediately on drag end if node was clicked
+            // Let the click handler manage selection state.
+            // If not selected after click logic, then release.
+            const group = d3.select(this); 
+             if (!group.classed('selected')) {
+                 d.fx = null;
+                 d.fy = null;
              }
         }
 
@@ -248,20 +260,13 @@ async function drawBrainGraph() {
     // --- Node Radius Function ---
     function getNodeRadius(node) {
         switch (node.type) {
-            case 'root': return 15;
-            case 'area': return 12;
-            case 'region': return 8;
-            case 'pathway': return 6;
-            default: return 7;
+            case 'root': return 18;
+            case 'area': return 14;
+            case 'region': return 10;
+            case 'pathway': return 8;
+            default: return 9;
         }
     }
-
-     // Initial zoom to fit (optional, might need adjustment)
-    // You might need a more sophisticated fit/center logic depending on graph size
-    // const initialScale = 0.8;
-    // const initialTranslate = [width / 2, height / 2];
-    // svgElement.call(zoom.transform, d3.zoomIdentity.translate(initialTranslate[0], initialTranslate[1]).scale(initialScale));
-
 
 }
 

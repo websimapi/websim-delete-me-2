@@ -18,13 +18,24 @@
     <div id="visualization-container">
         <svg id="brain-graph"></svg>
         <div id="tooltip" class="tooltip"></div>
-        <div id="node-info">
-            <h2>Select a Node</h2>
-            <p>Click on a node in the graph to see its details here.</p>
-            <div id="info-content">
-                <!-- Node details will be displayed here -->
+        <div id="sidebar">
+            <div id="node-info">
+                <h2>Select a Node</h2>
+                <p>Click on a node in the graph to see its details here.</p>
+                <div id="info-content">
+                    <!-- Node details will be displayed here -->
+                </div>
+                <button id="copy-node-data-button" class="copy-button" style="display: none;">Copy Node Data</button>
             </div>
-            <button id="copy-data-button" class="copy-button" style="display: none;">Copy Node Data</button>
+            <div id="interaction-history">
+                <h2>Interaction History</h2>
+                <p>Nodes clicked in this session:</p>
+                <ul id="history-list">
+                    <!-- Clicked node history will appear here -->
+                </ul>
+                <button id="copy-history-button" class="copy-button" disabled>Copy History</button>
+                <button id="clear-history-button" class="clear-button" disabled>Clear History</button>
+            </div>
         </div>
     </div>
 

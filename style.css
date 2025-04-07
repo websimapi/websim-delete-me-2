@@ -36,6 +36,16 @@ h1 {
     cursor: grabbing;
 }
 
+/* NEW: Sidebar container for info and history */
+#sidebar {
+    width: 320px; /* Increased width slightly */
+    min-width: 300px; /* Minimum width */
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid #ddd;
+    height: 100%;
+}
+
 /* Node group styling */
 .node-group {
     cursor: pointer;
@@ -108,14 +118,17 @@ h1 {
     stroke-opacity: 0.1;
 }
 
+/* Info Panel styling */
 #node-info {
-    width: 300px;
+    /* width: 300px; -- Remove fixed width, use flex */
+    flex-basis: 60%; /* Allocate initial space */
+    flex-grow: 1; /* Allow growing */
     padding: 15px;
     background-color: #f8f9fa;
-    border-left: 1px solid #ddd;
     overflow-y: auto;
     box-sizing: border-box; /* Include padding in width */
-    height: 100%;
+    /* height: 100%; -- Remove fixed height, let flex handle it */
+    border-bottom: 1px solid #eee; /* Separator line */
 }
 
 #node-info h2 {
@@ -169,12 +182,60 @@ h1 {
     font-size: 0.85em;
 }
 
-/* Button Style */
-.copy-button {
+/* NEW: Interaction History styling */
+#interaction-history {
+    flex-basis: 40%; /* Allocate initial space */
+    flex-grow: 1; /* Allow growing */
+    padding: 15px;
+    background-color: #fdfdfd; /* Slightly different background */
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+#interaction-history h2 {
+    margin-top: 0;
+    font-size: 1.1em;
+    color: #666;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+}
+
+#interaction-history p {
+    font-size: 0.85em;
+    color: #777;
+    margin-bottom: 8px;
+}
+
+#history-list {
+    list-style: decimal; /* Numbered list */
+    padding-left: 20px; /* Indent numbers */
+    margin: 0;
+    max-height: 180px; /* Limit height and make scrollable */
+    overflow-y: auto;
+    border: 1px solid #eee;
+    border-radius: 4px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    background-color: #fff;
+}
+
+#history-list li {
+    font-size: 0.9em;
+    margin-bottom: 4px;
+    padding: 3px 5px;
+    color: #333;
+}
+#history-list li:last-child {
+    margin-bottom: 0;
+}
+
+/* Button Styles */
+.copy-button, .clear-button {
     display: block; /* Make it take its own line */
     width: calc(100% - 10px); /* Adjust width considering padding */
-    padding: 10px 5px;
-    margin-top: 15px;
+    padding: 8px 5px; /* Slightly smaller padding */
+    margin-top: 12px;
     font-size: 0.9em;
     font-weight: bold;
     color: #fff;
@@ -183,14 +244,14 @@ h1 {
     border-radius: 5px;
     cursor: pointer;
     text-align: center;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
 }
 
-.copy-button:hover {
+.copy-button:hover:not(:disabled) {
     background-color: #0056b3;
 }
 
-.copy-button:active {
+.copy-button:active:not(:disabled) {
     background-color: #004085;
 }
 
@@ -198,6 +259,27 @@ h1 {
     background-color: #28a745; /* Green for success */
 }
 
+.clear-button {
+    background-color: #dc3545; /* Red for clear/delete */
+    margin-top: 8px; /* Space between buttons */
+}
+
+.clear-button:hover:not(:disabled) {
+    background-color: #c82333;
+}
+
+.clear-button:active:not(:disabled) {
+    background-color: #bd2130;
+}
+
+/* Disabled state for buttons */
+.copy-button:disabled, .clear-button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* Tooltip */
 .tooltip {
     position: absolute;
     text-align: center;
@@ -214,7 +296,7 @@ h1 {
     z-index: 10; /* Ensure tooltip is above other elements */
 }
 
-/* Style adjustments for different node types - applied to visual node */
+/* Node Type Colors */
 .node-type-area .visual-node { fill: #1f77b4; } /* Blue */
 .node-type-region .visual-node { fill: #ff7f0e; } /* Orange */
 .node-type-pathway .visual-node { fill: #2ca02c; } /* Green */

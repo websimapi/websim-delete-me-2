@@ -28,6 +28,8 @@ async function drawBrainGraph() {
     svgElement.attr("width", width).attr("height", height);
     svgElement.attr("viewBox", [-width / 2, -height / 2, width, height]);
 
+    // --- Drag State ---
+    let isDragging = false; // Flag to track drag state
 
     // --- Simulation Setup ---
     const simulation = d3.forceSimulation(nodes)
@@ -84,6 +86,8 @@ async function drawBrainGraph() {
 
     // --- Tooltip and Info Panel Logic ---
     node.on("mouseover", (event, d) => {
+        if (isDragging) return; // Prevent hover effects during drag
+
         tooltip.transition().duration(200).style("opacity", .9);
         tooltip.html(d.label)
                .style("left", (event.pageX + 10) + "px")
@@ -93,18 +97,24 @@ async function drawBrainGraph() {
         highlightConnections(d, true);
 
     }).on("mouseout", (event, d) => {
+        if (isDragging) return; // Prevent hover effects during drag
+
         tooltip.transition().duration(500).style("opacity", 0);
          if (!d3.select(event.currentTarget).classed('selected')) {
             highlightConnections(d, false);
          }
     }).on("click", (event, d) => {
+         if (event.defaultPrevented) return; // Ignore click if drag occurred before end
+
         // Remove selection from previously selected node
         node.classed("selected", false);
+         // Clear all highlights before applying new ones
+         link.classed('highlighted', false);
+
         // Select the current node
         d3.select(event.currentTarget).classed("selected", true);
 
         // Keep highlights for selected node
-        link.classed('highlighted', false); // Clear previous highlights
         highlightConnections(d, true); // Highlight connections for the clicked node
 
 
@@ -112,6 +122,7 @@ async function drawBrainGraph() {
         infoPanel.html(`
             <h3>${d.label}</h3>
             <p><strong>Type:</strong> ${d.type || 'N/A'}</p>
+            ${d.function_summary ? `<p><strong>Function:</strong> ${d.function_summary}</p>` : ''}
             ${d.description ? `<p><strong>Description:</strong> ${d.description}</p>` : ''}
             ${d.parent ? `<p><strong>Part of:</strong> ${nodeMap.get(d.parent)?.label || d.parent}</p>` : ''}
             ${renderConnections(d, 'Connections To:', d.connections, nodeMap)}
@@ -124,14 +135,18 @@ async function drawBrainGraph() {
     function highlightConnections(selectedNode, highlight) {
          link.classed('highlighted', l => highlight && (l.source === selectedNode || l.target === selectedNode));
 
-         // Optional: highlight connected nodes as well
-         // node.style('opacity', n => highlight ? (isConnected(selectedNode, n) ? 1 : 0.3) : 1);
+         // Optional: highlight connected nodes as well (could be visually noisy)
+         // node.style('opacity', n => {
+         //     if (!highlight) return 1; // Reset opacity if not highlighting
+         //     return isConnected(selectedNode, n) ? 1 : 0.3;
+         // });
     }
 
-    // Helper to check connection (used if highlighting connected nodes)
-    function isConnected(nodeA, nodeB) {
-        return links.some(l => (l.source === nodeA && l.target === nodeB) || (l.source === nodeB && l.target === nodeA)) || nodeA === nodeB;
-     }
+    // Helper to check connection (only needed if highlighting connected nodes)
+    // function isConnected(nodeA, nodeB) {
+    //    if (nodeA === nodeB) return true;
+    //    return links.some(l => (l.source === nodeA && l.target === nodeB) || (l.source === nodeB && l.target === nodeA));
+    // }
 
 
     function findIncomingConnections(nodeId, allLinks) {
@@ -183,8 +198,10 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0.3).restart();
             d.fx = d.x;
             d.fy = d.y;
-             // Prevent node click event during drag
-             event.sourceEvent.stopPropagation();
+            isDragging = true; // Set dragging flag
+             // Optional: Style adjustments during drag
+             // d3.select(this).raise().classed("dragging", true);
+             tooltip.style("opacity", 0); // Hide tooltip immediately on drag start
         }
 
         function dragged(event, d) {
@@ -196,6 +213,30 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0);
             d.fx = null;
             d.fy = null;
+             isDragging = false; // Clear dragging flag
+             // d3.select(this).classed("dragging", false);
+
+             // Re-trigger mouseover if cursor is still over the node after drag
+             // This handles the case where mouseout didn't fire because isDragging was true
+             const pointer = d3.pointer(event, svg.node());
+             const elements = document.elementsFromPoint(event.sourceEvent.clientX, event.sourceEvent.clientY);
+             const currentTargetElement = event.sourceEvent.target; // The circle element being dragged
+             if (elements.includes(currentTargetElement)) {
+                 // Manually trigger mouseover logic if needed
+                 if (!d3.select(currentTargetElement).classed('selected')) {
+                     highlightConnections(d, false); // Ensure highlights are off if not selected
+                 }
+                  highlightConnections(d, true); // Re-apply hover highlights
+                  tooltip.transition().duration(200).style("opacity", .9);
+                  tooltip.html(d.label)
+                      .style("left", (event.sourceEvent.pageX + 10) + "px")
+                      .style("top", (event.sourceEvent.pageY - 28) + "px");
+             } else {
+                 // If mouse is no longer over the node, ensure highlights are cleared (if not selected)
+                 if (!d3.select(currentTargetElement).classed('selected')) {
+                     highlightConnections(d, false);
+                 }
+             }
         }
 
         return d3.drag()

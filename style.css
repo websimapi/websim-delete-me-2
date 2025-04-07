@@ -83,10 +83,29 @@ h1 {
     transition: stroke 0.2s ease, stroke-opacity 0.2s ease, stroke-width 0.2s ease; /* Added transition */
 }
 
+/* Style for parent-child links (e.g., dashed, slightly lighter) */
+.link.link-type-parent_child {
+    stroke-dasharray: 4, 4; /* Dashed line */
+    stroke: #aaa;
+    stroke-opacity: 0.5;
+}
+
 .link.highlighted {
     stroke: #ff6600; /* Orange highlight */
     stroke-opacity: 1;
     stroke-width: 2.5px;
+}
+
+/* Style for parent-child links when highlighted */
+.link.link-type-parent_child.highlighted {
+    stroke: #1f77b4; /* Maybe blue to indicate structural? */
+    stroke-opacity: 0.8;
+    stroke-width: 2px; /* Slightly thinner than regular highlighted */
+}
+
+/* Style for faded links */
+.link.fade {
+    stroke-opacity: 0.1;
 }
 
 #node-info {
@@ -138,6 +157,8 @@ h1 {
     padding: 0;
     margin-top: 5px; /* Reduced margin */
     margin-bottom: 10px; /* Spacing below lists */
+    max-height: 150px; /* Add max height for long lists */
+    overflow-y: auto; /* Make lists scrollable */
 }
 
 #info-content li {

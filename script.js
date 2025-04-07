@@ -6,11 +6,36 @@ async function drawBrainGraph() {
     // Data processing: Ensure links reference node objects
     const nodeMap = new Map(data.nodes.map(node => [node.id, node]));
 
-    const links = data.connections.map(link => ({
+    // 1. Create links from the 'connections' array
+    const connectionLinks = data.connections.map(link => ({
         source: nodeMap.get(link.from),
         target: nodeMap.get(link.to),
-        type: link.type
+        type: link.type || 'connection' // Add default type if missing
     })).filter(link => link.source && link.target); // Filter out invalid links
+
+    // 2. Create implicit parent-child links
+    const parentChildLinks = [];
+    data.nodes.forEach(node => {
+        if (node.children && node.children.length > 0) {
+            const sourceNode = nodeMap.get(node.id);
+            node.children.forEach(childId => {
+                const targetNode = nodeMap.get(childId);
+                if (sourceNode && targetNode) {
+                    parentChildLinks.push({
+                        source: sourceNode,
+                        target: targetNode,
+                        type: 'parent_child' // Specific type for styling/logic
+                    });
+                }
+            });
+        }
+        // Also create child-parent links for bidirectional relationship if needed,
+        // but for visualization, parent -> child is usually sufficient.
+        // Let's stick to parent -> child for now.
+    });
+
+     // 3. Combine all links
+    const allLinks = [...connectionLinks, ...parentChildLinks];
 
     const nodes = data.nodes;
 
@@ -32,8 +57,9 @@ async function drawBrainGraph() {
 
 
     // --- Simulation Setup ---
+    // Use allLinks for the simulation force
     const simulation = d3.forceSimulation(nodes)
-        .force("link", d3.forceLink(links).id(d => d.id).distance(80).strength(0.6))
+        .force("link", d3.forceLink(allLinks).id(d => d.id).distance(80).strength(link => link.type === 'parent_child' ? 0.4 : 0.7)) // Weaker strength for parent-child?
         .force("charge", d3.forceManyBody().strength(-200))
         .force("center", d3.forceCenter(0, 0).strength(0.1))
         .force("collision", d3.forceCollide().radius(d => getNodeRadius(d) + 8));
@@ -42,7 +68,7 @@ async function drawBrainGraph() {
     // --- SVG Element Creation ---
     const svg = svgElement.append("g");
 
-    // Arrowhead definition
+    // Arrowhead definition (remains the same)
     svg.append("defs").append("marker")
         .attr("id", "arrowhead")
         .attr("viewBox", "-0 -5 10 10")
@@ -56,25 +82,19 @@ async function drawBrainGraph() {
         .attr("d", "M 0,-5 L 10 ,0 L 0,5")
         .attr("fill", "#999")
         .style("stroke", "none");
-
-    // Adjust arrowhead refX dynamically based on target node radius
-    // This was removed from the link creation because it should be applied to all links, not just the new ones
-    // const link = ... 
-    // link.attr("marker-end", d => {
-    //     const targetRadius = getNodeRadius(d.target);
-    //     svg.select("#arrowhead").attr("refX", targetRadius + 8); // node radius + buffer
-    //     return "url(#arrowhead)";
-    // });
-
+    
+    // --- Links ---
     const link = svg.append("g")
         .attr("class", "links")
         .selectAll("line")
-        .data(links)
+        .data(allLinks) // Use allLinks here
         .join("line")
-        .attr("class", "link")
-        .attr("marker-end", "url(#arrowhead)");
+        // Add classes based on link type for styling
+        .attr("class", d => `link link-type-${d.type || 'default'}`)
+        .attr("marker-end", d => d.type !== 'parent_child' ? "url(#arrowhead)" : null); // Only add arrows to non-parent-child links initially? Or style differently?
 
-    // Create node groups
+
+    // --- Nodes --- (Node creation remains the same)
     const nodeGroup = svg.append("g")
         .attr("class", "nodes")
         .selectAll("g")
@@ -94,6 +114,7 @@ async function drawBrainGraph() {
         .attr("class", "visual-node");
 
 
+    // --- Labels --- (Label creation remains the same)
     const label = svg.append("g")
         .attr("class", "labels")
         .selectAll("text")
@@ -105,21 +126,21 @@ async function drawBrainGraph() {
 
 
     // --- Tooltip and Info Panel Logic ---
-    // Attach events to the node group
+    // Attach events to the node group (mouseover, mouseout, click)
     nodeGroup.on("mouseover", (event, d) => {
         tooltip.transition().duration(200).style("opacity", .9);
         tooltip.html(d.label)
                .style("left", (event.pageX + 10) + "px")
                .style("top", (event.pageY - 28) + "px");
 
-        // Highlight connections for hovered node
-        highlightConnections(d, true);
+        // Highlight connections for hovered node using allLinks
+        highlightConnections(d, true, allLinks);
 
     }).on("mouseout", (event, d) => {
         tooltip.transition().duration(500).style("opacity", 0);
          // Only remove highlight if the node is not selected
          if (!d3.select(event.currentTarget).classed('selected')) {
-            highlightConnections(d, false);
+            highlightConnections(d, false, allLinks);
          }
     }).on("click", (event, d) => {
         const currentGroup = d3.select(event.currentTarget);
@@ -127,8 +148,8 @@ async function drawBrainGraph() {
 
         // Deselect all nodes first
         nodeGroup.classed("selected", false);
+        link.classed('highlighted', false).classed('fade', false); // Reset link states
         nodeGroup.style('opacity', 1); // Reset opacity before applying new selection
-        link.classed('highlighted', false);
         selectedNodeData = null; // Clear previous selection data
         copyButton.style('display', 'none'); // Hide button
 
@@ -137,12 +158,12 @@ async function drawBrainGraph() {
             currentGroup.classed("selected", true);
             selectedNodeData = d; // Store data of the selected node
 
-            // Keep highlights for selected node
-            highlightConnections(d, true);
+            // Keep highlights for selected node using allLinks
+            highlightConnections(d, true, allLinks);
 
-            // Update info panel
-            const incomingIds = findIncomingConnections(d.id, links);
-            const outgoingIds = findOutgoingConnections(d.id, links);
+            // Update info panel using allLinks
+            const incomingIds = findIncomingConnections(d.id, allLinks); // Use allLinks
+            const outgoingIds = findOutgoingConnections(d.id, allLinks); // Use allLinks
 
             infoPanel.html(`
                 <h3>${d.label}</h3>
@@ -152,14 +173,14 @@ async function drawBrainGraph() {
                 ${d.parent ? `<p><strong>Parent:</strong> ${nodeMap.get(d.parent)?.label || d.parent}</p>` : ''}
                 ${renderRelatedNodes('Inputs From:', incomingIds, nodeMap)}
                 ${renderRelatedNodes('Outputs To:', outgoingIds, nodeMap)}
-                ${renderRelatedNodes('Children:', d.children, nodeMap)}
+                ${/* Removed explicit children display as they are now part of Outputs To */ ''}
             `);
             d3.select("#node-info h2").text("Node Details");
             copyButton.style('display', 'block').classed('copied', false).text('Copy Node Data'); // Show and reset button
 
         } else {
              // If clicking already selected node, deselect it and clear panel
-             highlightConnections(d, false); // This will reset opacity if nothing else is selected
+             highlightConnections(null, false, allLinks); // Reset highlights/opacity based on allLinks
              infoPanel.html('');
              d3.select("#node-info h2").text("Select a Node");
              copyButton.style('display', 'none'); // Hide button
@@ -173,18 +194,17 @@ async function drawBrainGraph() {
     copyButton.on('click', () => {
         if (!selectedNodeData) return;
 
-        // Prepare data for copying (include derived inputs/outputs)
+        // Prepare data for copying - use allLinks to derive inputs/outputs
         const dataToCopy = {
             id: selectedNodeData.id,
             label: selectedNodeData.label,
             type: selectedNodeData.type,
             description: selectedNodeData.description,
             parent: selectedNodeData.parent,
-            children: selectedNodeData.children || [],
-            outputs_to: findOutgoingConnections(selectedNodeData.id, links),
-            inputs_from: findIncomingConnections(selectedNodeData.id, links),
-            // Optionally add raw connections if needed
-            // connections: selectedNodeData.connections || []
+            // Children are implicitly included in outputs_to now via parent_child links
+            // children: selectedNodeData.children || [],
+            outputs_to: findOutgoingConnections(selectedNodeData.id, allLinks), // Use allLinks
+            inputs_from: findIncomingConnections(selectedNodeData.id, allLinks), // Use allLinks
         };
 
         const jsonString = JSON.stringify(dataToCopy, null, 2); // Pretty print JSON
@@ -208,50 +228,57 @@ async function drawBrainGraph() {
     });
 
 
-    function highlightConnections(selectedNode, highlight) {
+    function highlightConnections(selectedNode, highlight, linksToUse) {
          const isAnythingSelected = !!d3.select('.node-group.selected').node();
 
         // Determine which node to base highlighting on
         const nodeToHighlight = highlight ? selectedNode : (isAnythingSelected ? d3.select('.node-group.selected').datum() : null);
 
-         // Highlight relevant links
-         link.classed('highlighted', l =>
-             nodeToHighlight && (l.source === nodeToHighlight || l.target === nodeToHighlight)
-         );
-
-        // Adjust node opacity
         if (nodeToHighlight) {
-            nodeGroup.style('opacity', n => isConnected(nodeToHighlight, n) ? 1 : 0.3);
-            // Ensure the main highlighted node is fully visible
-            d3.select(nodeGroup.nodes().find(gn => d3.select(gn).datum() === nodeToHighlight))
-              .style('opacity', 1);
+            const connectedNodeIds = new Set([nodeToHighlight.id]); // Start with the node itself
+            linksToUse.forEach(l => {
+                if (l.source === nodeToHighlight) connectedNodeIds.add(l.target.id);
+                if (l.target === nodeToHighlight) connectedNodeIds.add(l.source.id);
+            });
+
+            // Highlight relevant links
+            link.classed('highlighted', l =>
+                    (l.source === nodeToHighlight || l.target === nodeToHighlight))
+                .classed('fade', l =>
+                    !(l.source === nodeToHighlight || l.target === nodeToHighlight));
+
+            // Adjust node opacity
+            nodeGroup.style('opacity', n => connectedNodeIds.has(n.id) ? 1 : 0.2); // Use Set for efficiency
+
         } else {
-            // No node selected or highlighted, reset all opacities
+            // No node selected or highlighted, reset all opacities and highlights
             nodeGroup.style('opacity', 1);
+            link.classed('highlighted', false).classed('fade', false);
         }
     }
 
-    // Helper to check connection (includes self-connection for opacity logic)
-    function isConnected(nodeA, nodeB) {
-        if (!nodeA) return true; // If no node is selected/hovered, all are considered "connected" for opacity reset
-        if (nodeA === nodeB) return true;
-        return links.some(l => (l.source === nodeA && l.target === nodeB) || (l.source === nodeB && l.target === nodeA));
-     }
+    // Helper to check connection is no longer needed with the Set approach in highlightConnections
 
-
-    function findIncomingConnections(nodeId, allLinks) {
-        return allLinks.filter(l => l.target.id === nodeId).map(l => l.source.id);
+    // --- Helper functions to find connections using allLinks ---
+    function findIncomingConnections(nodeId, linksToUse) {
+        return linksToUse
+            .filter(l => l.target.id === nodeId)
+            .map(l => l.source.id);
     }
 
-    function findOutgoingConnections(nodeId, allLinks) {
-        return allLinks.filter(l => l.source.id === nodeId).map(l => l.target.id);
+    function findOutgoingConnections(nodeId, linksToUse) {
+        return linksToUse
+            .filter(l => l.source.id === nodeId)
+            .map(l => l.target.id);
     }
 
 
      function renderRelatedNodes(title, relatedNodeIds, map) {
         if (!relatedNodeIds || relatedNodeIds.length === 0) return '';
+        // Use a Set to remove duplicates if a node is both child and connected otherwise
+        const uniqueIds = [...new Set(relatedNodeIds)];
         let html = `<div class="section-title">${title}</div><ul>`;
-        relatedNodeIds.forEach(connId => {
+        uniqueIds.forEach(connId => {
             const connectedNode = map.get(connId);
             html += `<li>${connectedNode ? connectedNode.label : connId} (${connId})</li>`; // Show label and ID
         });
@@ -260,7 +287,7 @@ async function drawBrainGraph() {
     }
 
 
-    // --- Simulation Tick ---
+    // --- Simulation Tick --- (remains the same)
     simulation.on("tick", () => {
         // Update link positions
         link
@@ -279,7 +306,7 @@ async function drawBrainGraph() {
     });
 
 
-    // --- Zooming and Panning ---
+    // --- Zooming and Panning --- (remains the same)
     const zoom = d3.zoom()
         .scaleExtent([0.1, 4])
         .on("zoom", (event) => {
@@ -288,7 +315,7 @@ async function drawBrainGraph() {
 
     svgElement.call(zoom);
 
-    // --- Dragging ---
+    // --- Dragging --- (remains the same)
     function drag(simulation) {
         function dragstarted(event, d) {
             if (!event.active) simulation.alphaTarget(0.3).restart();
@@ -307,7 +334,10 @@ async function drawBrainGraph() {
             if (!event.active) simulation.alphaTarget(0);
             // Only release fixed position if the node is NOT selected after drag/click sequence
              const group = d3.select(this);
-             if (!group.classed('selected')) {
+             // Check if the node associated with this group is the currently selected one
+             const associatedNodeData = group.datum();
+             if (!selectedNodeData || selectedNodeData.id !== associatedNodeData.id) {
+                // Release fixed position only if it's not the selected node
                  d.fx = null;
                  d.fy = null;
              }
@@ -319,7 +349,7 @@ async function drawBrainGraph() {
             .on("end", dragended);
     }
 
-    // --- Node Radius Function ---
+    // --- Node Radius Function --- (remains the same)
     function getNodeRadius(node) {
         switch (node.type) {
             case 'root': return 18;
